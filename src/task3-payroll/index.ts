@@ -1,140 +1,247 @@
-===== package.json =====
-{
-  "name": "ts-oop-practice",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Route Academy - React Native track - TypeScript OOP practice projects",
-  "scripts": {
-    "task1": "tsx src/task1-library/index.ts",
-    "task2": "tsx src/task2-bank/index.ts",
-    "task3": "tsx src/task3-payroll/index.ts",
-    "check": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "typescript": "^5.7.2",
-    "tsx": "^4.19.2",
-    "@types/node": "^22.10.2"
+/**
+ * Task 3 - Employee Payroll System
+ * abstract classes, polymorphism, multiple interfaces, enums, generic classes,
+ * static factory methods and method overloading.
+ */
+
+enum Department {
+  Engineering,
+  HR,
+  Sales,
+  Operations,
+}
+
+enum EmployeeType {
+  FullTime = "FULL_TIME",
+  PartTime = "PART_TIME",
+  Contractor = "CONTRACTOR",
+}
+
+interface Entity {
+  readonly id: number;
+}
+
+interface Payable {
+  calculatePay(): number;
+}
+
+interface Printable {
+  toReport(): string;
+}
+
+interface FullTimeData {
+  type: EmployeeType.FullTime;
+  name: string;
+  department: Department;
+  monthlySalary: number;
+  bonus?: number;
+}
+
+interface PartTimeData {
+  type: EmployeeType.PartTime;
+  name: string;
+  department: Department;
+  hoursWorked: number;
+  hourlyRate: number;
+}
+
+interface ContractorData {
+  type: EmployeeType.Contractor;
+  name: string;
+  department: Department;
+  projectFee: number;
+}
+
+type EmployeeData = FullTimeData | PartTimeData | ContractorData;
+
+abstract class Employee implements Entity, Payable, Printable {
+  private static nextId = 1;
+
+  readonly id: number;
+
+  constructor(
+    public name: string,
+    public department: Department,
+  ) {
+    this.id = Employee.nextId++;
+  }
+
+  abstract readonly type: EmployeeType;
+
+  abstract calculatePay(): number;
+
+  toReport(): string {
+    const pay = this.calculatePay().toFixed(2);
+    return `${this.id} | ${this.name} | ${Department[this.department]} | ${pay} EGP`;
+  }
+
+  static create(data: EmployeeData): Employee {
+    switch (data.type) {
+      case EmployeeType.FullTime:
+        return new FullTimeEmployee(data.name, data.department, data.monthlySalary, data.bonus ?? 0);
+      case EmployeeType.PartTime:
+        return new PartTimeEmployee(data.name, data.department, data.hoursWorked, data.hourlyRate);
+      case EmployeeType.Contractor:
+        return new Contractor(data.name, data.department, data.projectFee);
+      default: {
+        const unreachable: never = data;
+        throw new Error(`Unknown employee type: ${String(unreachable)}`);
+      }
+    }
   }
 }
 
-===== tsconfig.json =====
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ES2022",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "noImplicitOverride": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
-    "outDir": "dist"
-  },
-  "include": ["src"]
+class FullTimeEmployee extends Employee {
+  readonly type = EmployeeType.FullTime;
+
+  constructor(
+    name: string,
+    department: Department,
+    private monthlySalary: number,
+    private bonus: number,
+  ) {
+    super(name, department);
+  }
+
+  calculatePay(): number {
+    const gross = this.monthlySalary + this.bonus;
+    return gross - gross * 0.1;
+  }
 }
 
-===== README.md =====
-# TypeScript OOP Basics — Practice Projects
+class PartTimeEmployee extends Employee {
+  readonly type = EmployeeType.PartTime;
 
-Three console projects built for the Route Academy React Native (TypeScript) track.
-Each project adds new OOP syntax on top of the previous one.
+  constructor(
+    name: string,
+    department: Department,
+    private hoursWorked: number,
+    private hourlyRate: number,
+  ) {
+    super(name, department);
+  }
 
-| Folder | Project | Focus |
-| --- | --- | --- |
-| `src/task1-library` | Library Management System | classes, constructors, access modifiers, readonly, parameter properties, getters/setters, static, interfaces |
-| `src/task2-bank` | Bank Account System | extends, super, protected, override, ES #private fields, custom errors, instanceof |
-| `src/task3-payroll` | Employee Payroll System | abstract classes, polymorphism, multiple interfaces, enum, generic classes, static factory, method overloading |
+  calculatePay(): number {
+    const regularHours = Math.min(this.hoursWorked, 120);
+    const overtimeHours = Math.max(0, this.hoursWorked - 120);
+    return regularHours * this.hourlyRate + overtimeHours * this.hourlyRate * 1.5;
+  }
+}
 
-## Setup
+class Contractor extends Employee {
+  readonly type = EmployeeType.Contractor;
 
-```bash
-npm init -y
-npm i -D typescript tsx @types/node
-npx tsc --init
-```
+  constructor(
+    name: string,
+    department: Department,
+    private projectFee: number,
+  ) {
+    super(name, department);
+  }
 
-`tsconfig.json` uses `"strict": true`, `"noImplicitOverride": true` and `"target": "ES2022"`.
+  calculatePay(): number {
+    return this.projectFee;
+  }
 
-## Run a task
+  override toReport(): string {
+    return `${super.toReport()} (external)`;
+  }
+}
 
-```bash
-npx tsx src/task1-library/index.ts
-npx tsx src/task2-bank/index.ts
-npx tsx src/task3-payroll/index.ts
-```
+class Repository<T extends Entity> {
+  private items: T[] = [];
 
-or with the npm scripts:
+  add(item: T): void {
+    this.items.push(item);
+  }
 
-```bash
-npm run task1
-npm run task2
-npm run task3
-```
+  remove(id: number): void {
+    this.items = this.items.filter((item) => item.id !== id);
+  }
 
-## Type check
+  getAll(): T[] {
+    return [...this.items];
+  }
 
-```bash
-npx tsc --noEmit
-```
+  filter(predicate: (item: T) => boolean): T[] {
+    return this.items.filter(predicate);
+  }
 
-The project compiles with zero errors. There is no `any` and no `// @ts-ignore`.
+  find(id: number): T | undefined;
+  find(predicate: (item: T) => boolean): T | undefined;
+  find(arg: number | ((item: T) => boolean)): T | undefined {
+    if (typeof arg === "number") {
+      return this.items.find((item) => item.id === arg);
+    }
+    return this.items.find(arg);
+  }
+}
 
-## Console output
+class Payroll {
+  constructor(private readonly repository: Repository<Employee>) {}
 
-### Task 1 — Library
+  totalPayroll(): number {
+    return this.repository.getAll().reduce((sum, employee) => sum + employee.calculatePay(), 0);
+  }
 
-```
-#1 Clean Code by Robert Martin (2008), ISBN 978-0132350884 – available
-Ahmed borrowed "Clean Code"
-Ahmed borrowed "The Pragmatic Programmer"
-Ahmed borrowed "Refactoring"
-Error: Ahmed cannot borrow more than 3 books
-Ahmed returned "The Pragmatic Programmer"
-Sara borrowed "Structure and Interpretation of Computer Programs"
-Available books: 1
-Total books created: 4
-Error: Invalid year 1300: must be between 1450 and 2026.
-```
+  payrollByDepartment(): Map<Department, number> {
+    const totals = new Map<Department, number>();
+    for (const employee of this.repository.getAll()) {
+      const current = totals.get(employee.department) ?? 0;
+      totals.set(employee.department, current + employee.calculatePay());
+    }
+    return totals;
+  }
 
-### Task 2 — Bank
+  highestPaid(): Employee {
+    const employees = this.repository.getAll();
+    if (employees.length === 0) {
+      throw new Error("No employees in the repository");
+    }
+    return employees.reduce((best, employee) =>
+      employee.calculatePay() > best.calculatePay() ? employee : best,
+    );
+  }
+}
 
-```
-Opened EG-1001 for Sara (Savings, 10,000 EGP)
-Opened EG-1002 for Omar (Current, 2,000 EGP, overdraft 5,000)
-Transfer 1,500 EGP EG-1001 -> EG-1002: done
-Omar withdrew 6,000 EGP -> balance -2500 EGP
-InsufficientFunds: needed 4000, available 2500
-Sara monthly interest added: 85 EGP
-InvalidAmount: Invalid amount: -50. The amount must be greater than 0.
-Total deposits in bank: 6085 EGP
-Sara history entries: 2
-```
+const repository = new Repository<Employee>();
 
-### Task 3 — Payroll
+const employees: EmployeeData[] = [
+  { type: EmployeeType.FullTime, name: "Mona", department: Department.Engineering, monthlySalary: 28_000, bonus: 2_000 },
+  { type: EmployeeType.FullTime, name: "Karim", department: Department.Sales, monthlySalary: 9_000, bonus: 1_333.33 },
+  { type: EmployeeType.Contractor, name: "Youssef", department: Department.Engineering, projectFee: 40_000 },
+  { type: EmployeeType.PartTime, name: "Nour", department: Department.HR, hoursWorked: 100, hourlyRate: 120 },
+  { type: EmployeeType.PartTime, name: "Hoda", department: Department.Operations, hoursWorked: 140, hourlyRate: 100 },
+  { type: EmployeeType.FullTime, name: "Tarek", department: Department.Operations, monthlySalary: 14_350 },
+];
 
-```
-1 | Mona | Engineering | 27000.00 EGP
-2 | Karim | Sales | 9300.00 EGP
-3 | Youssef | Engineering | 40000.00 EGP (external)
-4 | Nour | HR | 12000.00 EGP
-5 | Hoda | Operations | 15000.00 EGP
-6 | Tarek | Operations | 12915.00 EGP
-Total payroll: 116215.00 EGP
-Engineering: 67000.00 · Sales: 9300.00 · HR: 12000.00 · Operations: 27915.00
-Highest paid: Youssef (40000.00 EGP)
-find(3) -> Youssef
-find(name = Mona) -> 1 | Mona | Engineering | 27000.00 EGP
-Engineering staff: 2
-```
+for (const data of employees) {
+  repository.add(Employee.create(data));
+}
 
-## Structure
+for (const employee of repository.getAll()) {
+  console.log(employee.toReport());
+}
 
-```
-ts-oop-practice/
-├── package.json
-├── tsconfig.json
-├── README.md
-└── src/
-    ├── task1-library/index.ts
-    ├── task2-bank/index.ts
-    └── task3-payroll/index.ts
-```
+const payroll = new Payroll(repository);
+
+console.log(`Total payroll: ${payroll.totalPayroll().toFixed(2)} EGP`);
+
+const byDepartment = payroll.payrollByDepartment();
+const departmentLine = [...byDepartment.entries()]
+  .map(([department, total]) => `${Department[department]}: ${total.toFixed(2)}`)
+  .join(" · ");
+console.log(departmentLine);
+
+const top = payroll.highestPaid();
+console.log(`Highest paid: ${top.name} (${top.calculatePay().toFixed(2)} EGP)`);
+
+const byId = repository.find(3);
+console.log(`find(3) -> ${byId ? byId.name : "not found"}`);
+
+const mona = repository.find((employee) => employee.name === "Mona");
+console.log(`find(name = Mona) -> ${mona ? mona.toReport() : "not found"}`);
+
+console.log(`Engineering staff: ${repository.filter((e) => e.department === Department.Engineering).length}`);
+
+export {};
